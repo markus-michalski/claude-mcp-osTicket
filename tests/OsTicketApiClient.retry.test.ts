@@ -133,6 +133,13 @@ describe('retries on read requests', () => {
     });
   }
 
+  it('does not retry a GET whose response is too large', { timeout: 5000 }, async () => {
+    const { client } = await setup(answer(200, 'x'.repeat(11 * 1024 * 1024)));
+
+    await assert.rejects(client.getTicket('123'), /Response too large/);
+    assert.deepEqual(methods(), ['GET']);
+  });
+
   it('does not retry a GET after a hang up', async () => {
     const { client } = await setup(hangUp);
 
