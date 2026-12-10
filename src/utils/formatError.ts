@@ -1,3 +1,4 @@
+import { AttachmentError } from '../infrastructure/errors/AttachmentError.js';
 import { OsTicketApiError } from '../infrastructure/errors/OsTicketApiError.js';
 import { WriteOutcomeUnknownError } from '../infrastructure/errors/WriteOutcomeUnknownError.js';
 
@@ -8,6 +9,10 @@ export function formatError(error: unknown, context: string): string {
   if (error instanceof WriteOutcomeUnknownError) {
     return `Error: ${context} - osTicket did not confirm the request (timeout, lost connection or gateway error). ` +
       'The operation may have succeeded. Check the ticket in osTicket before repeating it.';
+  }
+
+  if (error instanceof AttachmentError) {
+    return `Error: ${context} - ${error.message}`;
   }
 
   // Use structured status code matching for OsTicketApiError

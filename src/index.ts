@@ -393,7 +393,7 @@ Args:
   - email (string, optional): User email (uses env default if not provided)
   - format ('markdown'|'html'|'text'): Message format (default: markdown)
   - topicId (number, optional): Help Topic ID (uses env default if not provided)
-  - attachments (array, optional): File paths to attach (max 5, each max 10 MB)
+  - attachments (array, optional): File paths inside OSTICKET_ATTACHMENT_DIR (max 5, each max 10 MB)
 
 Returns:
   {
@@ -405,7 +405,7 @@ Returns:
 Examples:
   - Basic: { "subject": "Login issue", "message": "Cannot login to portal" }
   - With project: { "subject": "Bug", "message": "Error...", "projectContext": "invoice-management" }
-  - With attachment: { "subject": "Audit", "message": "See attached", "attachments": [{"path": "/tmp/report.pdf"}] }`,
+  - With attachment: { "subject": "Audit", "message": "See attached", "attachments": [{"path": "/home/me/osticket-uploads/report.pdf"}] }`,
     inputSchema: CreateTicketInputSchema.shape,
     annotations: {
       readOnlyHint: false,
@@ -446,7 +446,7 @@ Examples:
       let osTicketAttachments: Array<Record<string, string>> | undefined;
       let attachmentSummary: string | undefined;
       if (params.attachments && params.attachments.length > 0) {
-        const result = await processAttachments(params.attachments);
+        const result = await processAttachments(params.attachments, config.osTicketAttachmentDir);
         osTicketAttachments = result.attachments;
         attachmentSummary = result.summary;
       }
@@ -508,7 +508,7 @@ Args:
   - note (string, optional): Add internal note (staff only)
   - noteTitle (string, optional): Title for note (default: "API Update")
   - noteFormat ('markdown'|'html'|'text'): Note format (default: markdown)
-  - attachments (array, optional): File paths to attach to the note (max 5, each max 10 MB). Requires a note.
+  - attachments (array, optional): File paths inside OSTICKET_ATTACHMENT_DIR (max 5, each max 10 MB). Requires a note.
 
 Returns:
   {
@@ -522,7 +522,7 @@ Examples:
   - Set due date: { "number": "680284", "dueDate": "2025-01-31" }
   - Add note: { "number": "680284", "note": "Investigated, working on fix" }
   - Assign: { "number": "680284", "staffId": 5 }
-  - Note with file: { "number": "680284", "note": "See audit report", "attachments": [{"path": "/tmp/audit.pdf"}] }`,
+  - Note with file: { "number": "680284", "note": "See audit report", "attachments": [{"path": "/home/me/osticket-uploads/audit.pdf"}] }`,
     inputSchema: UpdateTicketInputSchemaShape.shape,
     annotations: {
       readOnlyHint: false,
@@ -560,7 +560,7 @@ Examples:
       // Process file attachments if provided
       let attachmentSummary: string | undefined;
       if (validated.attachments && validated.attachments.length > 0) {
-        const result = await processAttachments(validated.attachments);
+        const result = await processAttachments(validated.attachments, config.osTicketAttachmentDir);
         updates.attachments = result.attachments;
         attachmentSummary = result.summary;
       }

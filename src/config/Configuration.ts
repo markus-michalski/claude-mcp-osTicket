@@ -18,17 +18,18 @@ export class Configuration {
   public readonly osTicketDefaultEmail: string;
   public readonly osTicketDefaultTopicId: number;
 
+  // Directory files may be attached from (optional, attachments are disabled without it)
+  public readonly osTicketAttachmentDir: string | undefined;
+
   // Logging
   public readonly logLevel: string;
 
   constructor() {
-    // Load .env file from deployment directory (not CWD!)
+    // Only the deployment directory: a .env in the working directory belongs to
+    // whatever project the client was started in.
     const envPath = join(homedir(), '.claude', 'mcp-servers', 'osticket', '.env');
     if (existsSync(envPath)) {
       dotenv.config({ path: envPath });
-    } else {
-      // Fallback to CWD for development
-      dotenv.config();
     }
 
     // osTicket API Configuration (REQUIRED)
@@ -45,6 +46,8 @@ export class Configuration {
       throw new Error(`Invalid OSTICKET_DEFAULT_TOPIC_ID: "${topicIdRaw}" is not a valid number`);
     }
     this.osTicketDefaultTopicId = topicIdParsed;
+
+    this.osTicketAttachmentDir = process.env.OSTICKET_ATTACHMENT_DIR || undefined;
 
     // Logging
     this.logLevel = this.get('LOG_LEVEL', 'info');

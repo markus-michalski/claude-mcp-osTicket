@@ -7,9 +7,11 @@ git clone https://github.com/markus-michalski/claude-mcp-osTicket.git
 cd claude-mcp-osTicket
 npm install
 
-# Configure environment
-cp .env.example .env
-# Edit .env with your osTicket API credentials
+# Configure environment: the server reads ~/.claude/mcp-servers/osticket/.env
+# or the environment of the process, not a .env in the working directory
+mkdir -p ~/.claude/mcp-servers/osticket
+cp -n .env.example ~/.claude/mcp-servers/osticket/.env
+# Edit that file with your osTicket API credentials
 
 # Build TypeScript
 npm run build

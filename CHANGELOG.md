@@ -14,6 +14,8 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Changed
 - README und CONTRIBUTING an den aktuellen Stand angepasst: alle 12 Tools mit `osticket_`-Präfix, tatsächliche Verzeichnisstruktur (#12)
+- **Breaking:** Anhänge werden nur noch aus dem Verzeichnis gelesen, das in `OSTICKET_ATTACHMENT_DIR` steht. Ohne diese Einstellung sind Anhänge deaktiviert. Versteckte Dateien sowie `.pem`- und `.key`-Dateien werden nicht angenommen
+- **Breaking:** Eine `.env` im Arbeitsverzeichnis wird nicht mehr gelesen. Die Konfiguration kommt aus `~/.claude/mcp-servers/osticket/.env` oder aus den Umgebungsvariablen
 
 ### Deprecated
 - Nothing yet

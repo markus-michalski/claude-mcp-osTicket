@@ -70,6 +70,19 @@ describe('MCP server', () => {
     assert.match(osTicket.requests.at(-1)!.url, /tickets-search\.php\?.*department=5/);
   });
 
+  it('explains why an attachment was not accepted and sends nothing', async () => {
+    const before = osTicket.requests.length;
+
+    const result = await client.callTool({
+      name: 'osticket_update_ticket',
+      arguments: { number: '123', note: 'x', attachments: [{ path: resolve('package.json') }] },
+    });
+
+    assert.equal(result.isError, true);
+    assert.match(JSON.stringify(result.content), /OSTICKET_ATTACHMENT_DIR/);
+    assert.equal(osTicket.requests.length, before);
+  });
+
   it('tells the caller that an unconfirmed write may have succeeded', async () => {
     const result = await client.callTool({ name: 'osticket_delete_ticket', arguments: { number: '123' } });
 
