@@ -35,10 +35,12 @@ src/
     index.ts                    # Zod input schemas + inferred types for every tool
   infrastructure/
     http/                       # OsTicketApiClient (HTTP client) + response types
-    errors/                     # OsTicketApiError
+    errors/                     # OsTicketApiError, WriteOutcomeUnknownError
     logging/                    # Logger
   utils/
     attachments.ts              # Read local files to attach / save downloaded attachments
+    formatError.ts              # Error text returned to the MCP client
+tests/                          # node:test suites, run against a local fake osTicket
 ```
 
 ### Adding a New MCP Tool
@@ -46,7 +48,7 @@ src/
 1. Add the Zod input schema (and inferred type) in `src/schemas/index.ts`.
 2. Register the tool in `src/index.ts` with `server.registerTool(name, { title, description, inputSchema, annotations }, handler)`.
 3. Set all four tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
-4. Return errors via `formatError(...)` with `isError: true` (never leak raw error text).
+4. Return errors via `formatError(...)` (`src/utils/formatError.ts`) with `isError: true` (never leak raw error text).
 
 ## Development Commands
 
@@ -54,6 +56,7 @@ src/
 npm run build       # Compile TypeScript
 npm run dev         # Run with tsx (hot reload)
 npm run lint        # ESLint
+npm test            # Tests (Node test runner)
 npm run type-check  # TypeScript check without emit
 npm run watch       # Compile in watch mode
 ```
@@ -73,5 +76,5 @@ refactor: restructure code
 
 1. Create a feature branch from `main`
 2. Make your changes
-3. Ensure `npm run build` and `npm run lint` pass
+3. Ensure `npm run type-check`, `npm run lint`, `npm run build` and `npm test` pass
 4. Open a PR with a clear description

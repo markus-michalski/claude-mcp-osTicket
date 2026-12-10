@@ -10,7 +10,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 ## [Unreleased]
 
 ### Added
-- Nothing yet
+- Tests mit dem Node-Test-Runner (`npm test`), laufen auch in der CI
 
 ### Changed
 - README und CONTRIBUTING an den aktuellen Stand angepasst: alle 12 Tools mit `osticket_`-Präfix, tatsächliche Verzeichnisstruktur (#12)
@@ -23,6 +23,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Fixed
 - `npm run lint` prüft jetzt alle Dateien unter `src/` statt nur 3 (#11)
+- Bricht die Verbindung mitten in einer Antwort ab, endet die Anfrage mit einem Fehler, statt hängen zu bleiben (#10)
 - Schreibende Anfragen (POST, PATCH, DELETE) werden nach Timeout, Verbindungsabbruch oder Gateway-Fehler nicht mehr wiederholt, damit keine doppelten Tickets oder Notizen entstehen. Die Fehlermeldung weist darauf hin, dass die Aktion trotzdem erfolgt sein kann (#10)
 - `osticket_list_tickets`: Der Filter `departmentId` wirkt jetzt. Er wurde unter dem falschen Query-Parameter gesendet und vom osTicket-Plugin ignoriert (#9)
 

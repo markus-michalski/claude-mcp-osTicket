@@ -1,111 +1,150 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import http from 'http';
-import type { AddressInfo } from 'net';
-import { OsTicketApiClient } from '../src/infrastructure/http/OsTicketApiClient.js';
+import assert from 'node:assert/strict';
+import type { RequestListener } from 'http';
+import { afterEach, describe, it, mock } from 'node:test';
+import { OsTicketApiError } from '../src/infrastructure/errors/OsTicketApiError.js';
 import { WriteOutcomeUnknownError } from '../src/infrastructure/errors/WriteOutcomeUnknownError.js';
-import type { Logger } from '../src/infrastructure/logging/Logger.js';
 import { formatError } from '../src/utils/formatError.js';
-
-// Short timeout so the timeout cases don't take 10 seconds each.
-vi.mock('../src/constants.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/constants.js')>()),
-  API_TIMEOUT_MS: 100,
-}));
-
-const warn = vi.fn();
-const loggerStub = { debug() {}, info() {}, warn, error() {} } as unknown as Logger;
+import { createClient, startServer, type FakeOsTicket } from './helpers.js';
 
 const ticket = { name: 'A', email: 'a@example.com', subject: 'S', message: 'M' };
 
-let server: http.Server | undefined;
-
-/** Start a server that counts requests and answers them with `handler`. */
-async function startServer(handler: http.RequestListener) {
-  const requests: string[] = [];
-  server = http.createServer((req, res) => {
-    requests.push(req.method ?? '');
-    handler(req, res);
-  });
-  await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', () => resolve()));
-  const port = (server.address() as AddressInfo).port;
-  const client = new OsTicketApiClient(`http://127.0.0.1:${port}`, 'test-key', true, loggerStub);
-  return { client, requests };
-}
-
-const neverAnswer: http.RequestListener = () => {};
-const resetConnection: http.RequestListener = (req) => req.socket.destroy();
-const answerStatus = (status: number): http.RequestListener => (_req, res) => {
+const neverAnswer: RequestListener = () => {};
+const hangUp: RequestListener = (req) => req.socket.destroy();
+const reset: RequestListener = (req) => req.socket.resetAndDestroy();
+const truncate: RequestListener = (_req, res) => {
+  res.writeHead(200, { 'Content-Length': '100' });
+  res.write('{"a":', () => setTimeout(() => res.socket?.destroy(), 20));
+};
+const answer = (status: number, body = ''): RequestListener => (_req, res) => {
   res.writeHead(status);
-  res.end();
+  res.end(body);
 };
 
-async function stopServer() {
-  if (!server) return;
-  const closing = server;
-  server = undefined;
-  closing.closeAllConnections();
-  await new Promise<void>((resolve) => closing.close(() => resolve()));
+let server: FakeOsTicket | undefined;
+
+async function setup(handler: RequestListener) {
+  server = await startServer(handler);
+  return { server, ...createClient(server.url) };
 }
 
+const methods = () => server!.requests.map((r) => r.method);
+
 afterEach(async () => {
-  await stopServer();
-  warn.mockClear();
+  await server?.stop();
+  server = undefined;
 });
 
 describe('retries on write requests', () => {
-  it('sends a timed-out POST exactly once', async () => {
-    const { client, requests } = await startServer(neverAnswer);
+  it('sends a timed-out POST exactly once and logs it', async () => {
+    const { client, warnings } = await setup(neverAnswer);
 
-    await expect(client.createTicket(ticket)).rejects.toBeInstanceOf(WriteOutcomeUnknownError);
-    expect(requests).toEqual(['POST']);
+    await assert.rejects(client.createTicket(ticket), WriteOutcomeUnknownError);
+    assert.deepEqual(methods(), ['POST']);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /POST \/api\/wildcard\/tickets\.json .*outcome unknown.*timeout/);
   });
 
-  it.each([502, 503, 504])('sends a PATCH answered with %i exactly once', async (status) => {
-    const { client, requests } = await startServer(answerStatus(status));
+  for (const status of [502, 503, 504]) {
+    it(`sends a PATCH answered with ${status} exactly once`, async () => {
+      const { client } = await setup(answer(status));
 
-    await expect(client.updateTicket('123', { note: 'n' })).rejects.toBeInstanceOf(WriteOutcomeUnknownError);
-    expect(requests).toEqual(['PATCH']);
+      await assert.rejects(client.updateTicket('123', { note: 'n' }), WriteOutcomeUnknownError);
+      assert.deepEqual(methods(), ['PATCH']);
+    });
+  }
+
+  for (const [name, handler] of [['hangs up', hangUp], ['is reset', reset]] as const) {
+    it(`sends a DELETE whose connection ${name} exactly once`, async () => {
+      const { client } = await setup(handler);
+
+      await assert.rejects(client.deleteTicket('123'), WriteOutcomeUnknownError);
+      assert.deepEqual(methods(), ['DELETE']);
+    });
+  }
+
+  it('reports a response cut off midway as unknown', { timeout: 3000 }, async () => {
+    const { client } = await setup(truncate);
+
+    await assert.rejects(client.createTicket(ticket), WriteOutcomeUnknownError);
+    assert.deepEqual(methods(), ['POST']);
   });
 
-  it('sends a DELETE whose connection drops exactly once', async () => {
-    const { client, requests } = await startServer(resetConnection);
+  for (const code of ['EPIPE', 'ETIMEDOUT']) {
+    it(`treats ${code} as unknown`, async () => {
+      const { client } = createClient('http://127.0.0.1:1');
+      const internals = client as unknown as { executeRequest: () => Promise<unknown> };
+      const send = mock.method(internals, 'executeRequest', async () => {
+        throw new Error(`Request failed: write ${code}`);
+      });
 
-    await expect(client.deleteTicket('123')).rejects.toBeInstanceOf(WriteOutcomeUnknownError);
-    expect(requests).toEqual(['DELETE']);
-  });
+      await assert.rejects(client.createTicket(ticket), WriteOutcomeUnknownError);
+      assert.equal(send.mock.callCount(), 1);
+    });
+  }
 
-  it('passes a definite rejection through unchanged', async () => {
-    const { client, requests } = await startServer(answerStatus(403));
+  // The response body is part of the error message; it must not steer retries.
+  for (const [status, text] of [[500, 'SMTP connect ECONNREFUSED'], [400, 'Invalid field: timeout']] as const) {
+    it(`passes a ${status} saying "${text}" through after one attempt`, async () => {
+      const { client } = await setup(answer(status, JSON.stringify({ message: text })));
 
-    await expect(client.createTicket(ticket)).rejects.toMatchObject({ statusCode: 403 });
-    expect(requests).toEqual(['POST']);
+      await assert.rejects(client.createTicket(ticket), (error) => {
+        assert.ok(error instanceof OsTicketApiError);
+        assert.equal(error.statusCode, status);
+        return true;
+      });
+      assert.deepEqual(methods(), ['POST']);
+    });
+  }
+
+  it('does not reuse a kept-alive connection for a write', async () => {
+    const { client, server } = await setup(answer(200, '{}'));
+
+    await client.getTicket('123');
+    await client.deleteTicket('123');
+
+    assert.notEqual(server.requests[0].remotePort, server.requests[1].remotePort);
   });
 
   it('still retries a POST when the connection is refused', async () => {
-    const { client } = await startServer(neverAnswer);
-    await stopServer(); // nothing listens on the port any more
+    const { client, server, warnings } = await setup(neverAnswer);
+    await server.stop(); // nothing listens on the port any more
 
-    const error = await client.createTicket(ticket).catch((e: unknown) => e);
-
-    expect(error).not.toBeInstanceOf(WriteOutcomeUnknownError);
-    expect(String(error)).toContain('ECONNREFUSED');
-    expect(warn).toHaveBeenCalledTimes(2);
+    await assert.rejects(client.createTicket(ticket), (error) => {
+      assert.ok(!(error instanceof WriteOutcomeUnknownError));
+      assert.match(String(error), /ECONNREFUSED/);
+      return true;
+    });
+    assert.equal(warnings.length, 2);
   });
 });
 
 describe('retries on read requests', () => {
-  it('sends a GET answered with 503 three times', async () => {
-    const { client, requests } = await startServer(answerStatus(503));
+  for (const [name, handler] of [
+    ['answered with 503', answer(503)],
+    ['that times out', neverAnswer],
+    ['whose connection is reset', reset],
+    ['whose response is cut off', truncate],
+  ] as const) {
+    it(`sends a GET ${name} three times`, { timeout: 5000 }, async () => {
+      const { client } = await setup(handler);
 
-    await expect(client.getTicket('123')).rejects.toMatchObject({ statusCode: 503 });
-    expect(requests).toEqual(['GET', 'GET', 'GET']);
+      await assert.rejects(client.getTicket('123'));
+      assert.deepEqual(methods(), ['GET', 'GET', 'GET']);
+    });
+  }
+
+  it('does not retry a GET after a hang up', async () => {
+    const { client } = await setup(hangUp);
+
+    await assert.rejects(client.getTicket('123'), /socket hang up/);
+    assert.deepEqual(methods(), ['GET']);
   });
 
-  it('sends a timed-out GET three times', async () => {
-    const { client, requests } = await startServer(neverAnswer);
+  it('does not retry a GET because the response body says "timeout"', async () => {
+    const { client } = await setup(answer(400, JSON.stringify({ message: 'timeout' })));
 
-    await expect(client.getTicket('123')).rejects.toThrow('timeout');
-    expect(requests).toEqual(['GET', 'GET', 'GET']);
+    await assert.rejects(client.getTicket('123'), OsTicketApiError);
+    assert.deepEqual(methods(), ['GET']);
   });
 });
 
@@ -115,8 +154,8 @@ describe('formatError for an unconfirmed write', () => {
 
     const text = formatError(error, 'Failed to create ticket');
 
-    expect(text).toContain('may have succeeded');
-    expect(text).toContain('before repeating');
-    expect(text).not.toContain('10.0.0.1');
+    assert.match(text, /may have succeeded/);
+    assert.match(text, /before repeating/);
+    assert.doesNotMatch(text, /10\.0\.0\.1/);
   });
 });
