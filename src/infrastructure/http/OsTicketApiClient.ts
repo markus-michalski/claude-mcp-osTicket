@@ -15,6 +15,7 @@ import type {
   AttachmentDownloadResponse
 } from './types/ApiResponseTypes.js';
 import { OsTicketApiError } from '../errors/OsTicketApiError.js';
+import { WriteOutcomeUnknownError } from '../errors/WriteOutcomeUnknownError.js';
 import { API_TIMEOUT_MS } from '../../constants.js';
 import type { Logger } from '../logging/Logger.js';
 
@@ -358,7 +359,9 @@ export class OsTicketApiClient {
   }
 
   /**
-   * Make HTTP request with retry logic for transient errors
+   * Make HTTP request with retry logic for transient errors.
+   * Writes are only repeated if the connection was refused, i.e. the request
+   * never reached the server.
    */
   private async makeRequest(
     method: string,
@@ -373,11 +376,22 @@ export class OsTicketApiClient {
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));
 
-        // Only retry on transient errors (network issues or 5xx)
-        const isRetryable = (error instanceof OsTicketApiError && RETRYABLE_STATUS_CODES.has(error.statusCode))
-          || (lastError.message.includes('ECONNRESET'))
-          || (lastError.message.includes('ECONNREFUSED'))
-          || (lastError.message.includes('timeout'));
+        // The server may have received the request: gateway error, lost connection or timeout
+        const mayHaveArrived = (error instanceof OsTicketApiError && RETRYABLE_STATUS_CODES.has(error.statusCode))
+          || ['ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'socket hang up', 'timeout']
+            .some(marker => lastError!.message.includes(marker));
+        const refused = lastError.message.includes('ECONNREFUSED');
+
+        if (method !== 'GET' && mayHaveArrived) {
+          throw new WriteOutcomeUnknownError(lastError);
+        }
+
+        // Only retry on transient errors (network issues or 5xx).
+        // A hang up or broken pipe is not retried.
+        const isRetryable = refused
+          || (error instanceof OsTicketApiError && RETRYABLE_STATUS_CODES.has(error.statusCode))
+          || lastError.message.includes('ECONNRESET')
+          || lastError.message.includes('timeout');
 
         if (!isRetryable || attempt === MAX_RETRIES) {
           throw lastError;
