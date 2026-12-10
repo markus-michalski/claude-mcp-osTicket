@@ -10,7 +10,7 @@
     "dev": "tsx src/index.ts",
     "clean": "rm -rf dist",
     "watch": "tsc --watch",
-    "lint": "eslint src/**/*.ts",
+    "lint": "eslint src",
     "test": "vitest run",
     "type-check": "tsc --noEmit",
     "version:patch": "npm version patch",

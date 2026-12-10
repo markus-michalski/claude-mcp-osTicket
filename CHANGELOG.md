@@ -22,6 +22,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Veraltetes Beispiel `examples/metadata-usage.ts` (#12)
 
 ### Fixed
+- `npm run lint` prüft jetzt alle Dateien unter `src/` statt nur 3 (#11)
 - Schreibende Anfragen (POST, PATCH, DELETE) werden nach Timeout, Verbindungsabbruch oder Gateway-Fehler nicht mehr wiederholt, damit keine doppelten Tickets oder Notizen entstehen. Die Fehlermeldung weist darauf hin, dass die Aktion trotzdem erfolgt sein kann (#10)
 - `osticket_list_tickets`: Der Filter `departmentId` wirkt jetzt. Er wurde unter dem falschen Query-Parameter gesendet und vom osTicket-Plugin ignoriert (#9)
 
