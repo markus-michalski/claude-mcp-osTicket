@@ -19,7 +19,6 @@ import { Configuration } from './config/Configuration.js';
 // Infrastructure
 import { Logger, type LogLevel } from './infrastructure/logging/Logger.js';
 import { OsTicketApiClient } from './infrastructure/http/OsTicketApiClient.js';
-import { OsTicketApiError } from './infrastructure/errors/OsTicketApiError.js';
 
 // Schemas
 import {
@@ -53,6 +52,7 @@ import {
 
 // Utilities
 import { processAttachments, saveAttachmentToTmp } from './utils/attachments.js';
+import { formatError } from './utils/formatError.js';
 
 // Constants
 import { SERVER_NAME, SERVER_VERSION } from './constants.js';
@@ -92,54 +92,6 @@ const server = new McpServer({
 // ============================================================================
 // Helper Functions
 // ============================================================================
-
-/**
- * Format error message with actionable suggestions based on error type
- */
-function formatError(error: unknown, context: string): string {
-  // Use structured status code matching for OsTicketApiError
-  if (error instanceof OsTicketApiError) {
-    const suggestions: Record<number, string> = {
-      401: 'Authentication failed. Check OSTICKET_API_KEY is valid and active.',
-      403: 'Permission denied. Ensure the API key has required permissions in osTicket Admin Panel.',
-      404: 'Resource not found. Verify the ticket number is correct and exists in osTicket.',
-      501: 'Feature not available. The Subticket Manager plugin may not be installed.',
-    };
-
-    const suggestion = suggestions[error.statusCode];
-    if (suggestion) {
-      return `Error: ${context} - ${suggestion}`;
-    }
-
-    return `Error: ${context} - ${error.message}`;
-  }
-
-  // Sanitize non-API errors to prevent leaking internal details (hostnames, IPs, ports)
-  if (error instanceof Error) {
-    const msg = error.message;
-
-    if (msg.includes('timeout') || msg.includes('ETIMEDOUT')) {
-      return `Error: ${context} - Request timed out. Check osTicket server status.`;
-    }
-    if (msg.includes('ECONNREFUSED') || msg.includes('ECONNRESET')) {
-      return `Error: ${context} - Cannot connect to osTicket server.`;
-    }
-    if (msg.includes('ENOTFOUND')) {
-      return `Error: ${context} - osTicket host not reachable. Check OSTICKET_API_URL.`;
-    }
-    if (msg.includes('EPROTO') || msg.includes('ERR_TLS')) {
-      return `Error: ${context} - TLS/SSL connection error. Check certificate configuration.`;
-    }
-    if (msg.includes('Invalid ticket number')) {
-      return `Error: ${context} - ${msg}`;
-    }
-
-    // Fallback: do NOT expose raw error messages that may contain internal details
-    return `Error: ${context} - Unexpected error occurred. Check server logs for details.`;
-  }
-
-  return `Error: ${context} - Unknown error occurred.`;
-}
 
 /**
  * Truncate response if it exceeds character limit.
