@@ -163,7 +163,10 @@ export class OsTicketApiClient {
 
     if (params.query) url.searchParams.append('query', params.query);
     if (params.status) url.searchParams.append('status', params.status);
-    if (params.departmentId) url.searchParams.append('departmentId', String(params.departmentId));
+    // The osTicket API Endpoints plugin's search endpoint reads the
+    // 'department' parameter (accepts numeric ID, name or path), not
+    // 'departmentId'. Emitting the wrong key silently drops the filter.
+    if (params.departmentId) url.searchParams.append('department', String(params.departmentId));
     if (params.limit) url.searchParams.append('limit', String(params.limit));
     if (params.offset) url.searchParams.append('offset', String(params.offset));
 

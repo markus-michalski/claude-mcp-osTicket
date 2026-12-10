@@ -22,7 +22,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Nothing yet
 
 ### Fixed
-- Nothing yet
+- `osticket_list_tickets`: Der Filter `departmentId` wirkt jetzt. Er wurde unter dem falschen Query-Parameter gesendet und vom osTicket-Plugin ignoriert (#9)
 
 ### Security
 - Nothing yet
