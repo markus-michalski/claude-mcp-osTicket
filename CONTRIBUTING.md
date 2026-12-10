@@ -27,18 +27,26 @@ npm run build
 
 ```
 src/
-  index.ts                    # Entry point, MCP server setup
+  index.ts                      # Entry point: MCP server setup + all 12 tool registrations (server.registerTool)
+  constants.ts                  # Shared constants (limits, timeout, server name/version)
+  config/
+    Configuration.ts            # Env/.env loading and validation
+  schemas/
+    index.ts                    # Zod input schemas + inferred types for every tool
   infrastructure/
-    http/                     # HTTP client for osTicket API
-  tools/                      # MCP tool implementations
+    http/                       # OsTicketApiClient (HTTP client) + response types
+    errors/                     # OsTicketApiError
+    logging/                    # Logger
+  utils/
+    attachments.ts              # Read local files to attach / save downloaded attachments
 ```
 
 ### Adding a New MCP Tool
 
-1. Create the tool handler in `src/tools/`
-2. Register it in `src/index.ts`
-3. Add Zod validation schema for inputs
-4. Use proper tool annotations (`readOnlyHint`, `destructiveHint`, etc.)
+1. Add the Zod input schema (and inferred type) in `src/schemas/index.ts`.
+2. Register the tool in `src/index.ts` with `server.registerTool(name, { title, description, inputSchema, annotations }, handler)`.
+3. Set all four tool annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
+4. Return errors via `formatError(...)` with `isError: true` (never leak raw error text).
 
 ## Development Commands
 

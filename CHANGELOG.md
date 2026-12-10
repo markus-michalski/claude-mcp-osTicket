@@ -13,13 +13,13 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Nothing yet
 
 ### Changed
-- Nothing yet
+- README und CONTRIBUTING an den aktuellen Stand angepasst: alle 12 Tools mit `osticket_`-Präfix, tatsächliche Verzeichnisstruktur (#12)
 
 ### Deprecated
 - Nothing yet
 
 ### Removed
-- Nothing yet
+- Veraltetes Beispiel `examples/metadata-usage.ts` (#12)
 
 ### Fixed
 - `osticket_list_tickets`: Der Filter `departmentId` wirkt jetzt. Er wurde unter dem falschen Query-Parameter gesendet und vom osTicket-Plugin ignoriert (#9)

@@ -9,7 +9,7 @@
 The comprehensive guide includes:
 - Installation instructions
 - Configuration examples
-- All 11 MCP tools with parameters
+- All 12 MCP tools with parameters
 - Troubleshooting guide
 - Best practices & workflows
 
@@ -43,19 +43,20 @@ npm run build
 ## 🛠️ Available Tools
 
 ### Core Ticket Management
-- `get_ticket` - Retrieve complete tickets with all messages
-- `list_tickets` - List tickets with filters (status, department, pagination)
-- `search_tickets` - Full-text search across ticket subjects and numbers
-- `get_ticket_stats` - Get aggregated ticket statistics
-- `create_ticket` - Create new tickets with Markdown support
-- `update_ticket` - Modify ticket properties (status, department, assignee, etc.)
-- `delete_ticket` - Permanently delete tickets
+- `osticket_get_ticket` - Retrieve complete tickets with all messages
+- `osticket_list_tickets` - List tickets with filters (status, department, pagination)
+- `osticket_search_tickets` - Full-text search across ticket subjects and numbers
+- `osticket_get_stats` - Get aggregated ticket statistics
+- `osticket_create_ticket` - Create new tickets with Markdown support
+- `osticket_update_ticket` - Modify ticket properties (status, department, assignee, etc.)
+- `osticket_delete_ticket` - Permanently delete tickets
+- `osticket_download_attachment` - Download a ticket attachment by file ID to a local temp file
 
 ### Subticket Management (NEW)
-- `get_parent_ticket` - Get parent ticket of a subticket
-- `get_child_tickets` - Get list of child tickets (subtickets)
-- `create_subticket_link` - Create parent-child relationship between tickets
-- `unlink_subticket` - Remove parent-child relationship
+- `osticket_get_parent_ticket` - Get parent ticket of a subticket
+- `osticket_get_child_tickets` - Get list of child tickets (subtickets)
+- `osticket_create_subticket_link` - Create parent-child relationship between tickets
+- `osticket_unlink_subticket` - Remove parent-child relationship
 
 **Note:** Subticket tools require the [Subticket Manager Plugin](https://github.com/markus-michalski/osticket-plugins/tree/main/subticket-manager) to be installed and active on osTicket.
 
