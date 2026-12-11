@@ -60,7 +60,7 @@ export const PaginationSchema = z.object({
 export const AttachmentInputSchema = z.object({
   path: z.string()
     .min(1, 'File path is required')
-    .describe('Absolute file path to attach (e.g., "/tmp/screenshot.png")')
+    .describe('Absolute path of a file inside OSTICKET_ATTACHMENT_DIR')
 });
 
 export const AttachmentsArraySchema = z.array(AttachmentInputSchema)

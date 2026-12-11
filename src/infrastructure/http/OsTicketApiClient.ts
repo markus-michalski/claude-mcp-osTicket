@@ -15,6 +15,7 @@ import type {
   AttachmentDownloadResponse
 } from './types/ApiResponseTypes.js';
 import { OsTicketApiError } from '../errors/OsTicketApiError.js';
+import { WriteOutcomeUnknownError } from '../errors/WriteOutcomeUnknownError.js';
 import { API_TIMEOUT_MS } from '../../constants.js';
 import type { Logger } from '../logging/Logger.js';
 
@@ -34,6 +35,7 @@ interface HttpRequestOptions {
   path: string;
   headers: Record<string, string>;
   rejectUnauthorized: boolean;
+  agent?: false;
 }
 
 /** Ticket status entry from API */
@@ -52,15 +54,23 @@ export class OsTicketApiClient {
   private readonly apiKey: string;
   private readonly rejectUnauthorized: boolean;
   private readonly logger: Logger;
+  private readonly timeoutMs: number;
   private statusCache: TicketStatus[] | null = null;
   private statusCacheExpiry: number = 0;
   private static readonly STATUS_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
-  constructor(apiUrl: string, apiKey: string, rejectUnauthorized: boolean, logger: Logger) {
+  constructor(
+    apiUrl: string,
+    apiKey: string,
+    rejectUnauthorized: boolean,
+    logger: Logger,
+    timeoutMs: number = API_TIMEOUT_MS
+  ) {
     this.apiUrl = apiUrl;
     this.apiKey = apiKey;
     this.rejectUnauthorized = rejectUnauthorized;
     this.logger = logger;
+    this.timeoutMs = timeoutMs;
 
     if (!rejectUnauthorized) {
       this.logger.warn('SSL certificate verification disabled - INSECURE configuration');
@@ -163,7 +173,10 @@ export class OsTicketApiClient {
 
     if (params.query) url.searchParams.append('query', params.query);
     if (params.status) url.searchParams.append('status', params.status);
-    if (params.departmentId) url.searchParams.append('departmentId', String(params.departmentId));
+    // The osTicket API Endpoints plugin's search endpoint reads the
+    // 'department' parameter (accepts numeric ID, name or path), not
+    // 'departmentId'. Emitting the wrong key silently drops the filter.
+    if (params.departmentId) url.searchParams.append('department', String(params.departmentId));
     if (params.limit) url.searchParams.append('limit', String(params.limit));
     if (params.offset) url.searchParams.append('offset', String(params.offset));
 
@@ -355,7 +368,9 @@ export class OsTicketApiClient {
   }
 
   /**
-   * Make HTTP request with retry logic for transient errors
+   * Make HTTP request with retry logic for transient errors.
+   * Writes are only repeated if the connection was refused, i.e. the request
+   * never reached the server.
    */
   private async makeRequest(
     method: string,
@@ -370,11 +385,24 @@ export class OsTicketApiClient {
       } catch (error) {
         lastError = error instanceof Error ? error : new Error(String(error));
 
-        // Only retry on transient errors (network issues or 5xx)
-        const isRetryable = (error instanceof OsTicketApiError && RETRYABLE_STATUS_CODES.has(error.statusCode))
-          || (lastError.message.includes('ECONNRESET'))
-          || (lastError.message.includes('ECONNREFUSED'))
-          || (lastError.message.includes('timeout'));
+        // HTTP errors are judged by status code only: their message contains the
+        // response body, which must not steer retries. Everything else is a
+        // network error, identified by its message.
+        const isHttpError = error instanceof OsTicketApiError;
+        const isGatewayError = isHttpError && RETRYABLE_STATUS_CODES.has(error.statusCode);
+        const { message } = lastError;
+        const networkError = (marker: string) => !isHttpError && message.includes(marker);
+
+        const mayHaveArrived = isGatewayError
+          || ['ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'socket hang up', 'timeout'].some(networkError);
+
+        if (method !== 'GET' && mayHaveArrived) {
+          this.logger.warn(`${method} ${new URL(url).pathname} not retried, outcome unknown: ${message}`);
+          throw new WriteOutcomeUnknownError(lastError);
+        }
+
+        // A hang up or broken pipe is not retried.
+        const isRetryable = isGatewayError || ['ECONNREFUSED', 'ECONNRESET', 'timeout'].some(networkError);
 
         if (!isRetryable || attempt === MAX_RETRIES) {
           throw lastError;
@@ -417,6 +445,13 @@ export class OsTicketApiClient {
         options.port = parsedUrl.port;
       }
 
+      // Writes get a fresh connection. On a kept-alive one the server may close
+      // it just as the request is sent, which cannot be told apart from a lost
+      // response.
+      if (method !== 'GET') {
+        options.agent = false;
+      }
+
       const client = isHttps ? https : http;
       const req = client.request(options, (res) => {
         let data = '';
@@ -425,10 +460,18 @@ export class OsTicketApiClient {
         res.on('data', (chunk: Buffer) => {
           dataSize += chunk.length;
           if (dataSize > MAX_RESPONSE_SIZE) {
-            req.destroy(new Error(`Response too large (>${MAX_RESPONSE_SIZE / 1024 / 1024} MB)`));
+            reject(new Error(`Request failed: Response too large (>${MAX_RESPONSE_SIZE / 1024 / 1024} MB)`));
+            req.destroy();
             return;
           }
           data += chunk;
+        });
+
+        // A connection lost mid-response emits no 'end'
+        res.on('close', () => {
+          if (!res.complete) {
+            reject(new Error('Request failed: ECONNRESET, response incomplete'));
+          }
         });
 
         res.on('end', () => {
@@ -466,9 +509,9 @@ export class OsTicketApiClient {
         });
       });
 
-      req.setTimeout(API_TIMEOUT_MS, () => {
+      req.setTimeout(this.timeoutMs, () => {
         req.destroy();
-        reject(new Error(`Request timeout after ${API_TIMEOUT_MS / 1000} seconds`));
+        reject(new Error(`Request timeout after ${this.timeoutMs / 1000} seconds`));
       });
 
       req.on('error', (error) => {

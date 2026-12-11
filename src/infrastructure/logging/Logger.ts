@@ -70,7 +70,7 @@ export class Logger {
         // Rename current log to rotated version
         renameSync(this.logFilePath, rotatedPath);
       }
-    } catch (error) {
+    } catch {
       // Silently ignore rotation errors
     }
   }
@@ -107,12 +107,12 @@ export class Logger {
         logsToDelete.forEach(log => {
           try {
             unlinkSync(log.path);
-          } catch (error) {
+          } catch {
             // Silently ignore deletion errors
           }
         });
       }
-    } catch (error) {
+    } catch {
       // Silently ignore cleanup errors
     }
   }
@@ -172,7 +172,7 @@ export class Logger {
     if (this.logFilePath) {
       try {
         appendFileSync(this.logFilePath, formattedMessage + '\n');
-      } catch (_error: unknown) {
+      } catch {
         // Don't log file errors to avoid infinite loops on EPIPE
         // Silently fail if we can't write to file
       }

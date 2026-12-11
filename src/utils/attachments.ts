@@ -1,12 +1,14 @@
-import { readFile, stat, writeFile } from 'fs/promises';
-import { basename, extname, join } from 'path';
+import { open, realpath, stat, writeFile } from 'fs/promises';
+import { constants } from 'fs';
+import { basename, extname, isAbsolute, join, relative, sep } from 'path';
 import { randomBytes } from 'crypto';
-import { tmpdir } from 'os';
+import { homedir, tmpdir } from 'os';
 import {
   MAX_ATTACHMENT_SIZE_BYTES,
   MAX_TOTAL_ATTACHMENT_SIZE_BYTES,
   MAX_ATTACHMENTS
 } from '../constants.js';
+import { AttachmentError } from '../infrastructure/errors/AttachmentError.js';
 
 /** Processed attachment ready for osTicket API */
 export interface ProcessedAttachment {
@@ -61,6 +63,8 @@ const MIME_TYPES: Record<string, string> = {
 
 const DEFAULT_MIME_TYPE = 'application/octet-stream';
 
+const BLOCKED_EXTENSIONS = new Set(['.pem', '.key']);
+
 /**
  * Get MIME type from file extension
  */
@@ -69,64 +73,134 @@ function getMimeType(filename: string): string {
   return MIME_TYPES[ext] || DEFAULT_MIME_TYPE;
 }
 
+async function resolveBaseDir(baseDir: string | undefined): Promise<string> {
+  if (!baseDir) {
+    throw new AttachmentError(
+      'Attachments are disabled. Set OSTICKET_ATTACHMENT_DIR to the directory files may be attached from.'
+    );
+  }
+  if (!isAbsolute(baseDir)) {
+    throw new AttachmentError('OSTICKET_ATTACHMENT_DIR must be an absolute path.');
+  }
+  let resolved: string;
+  try {
+    resolved = await realpath(baseDir);
+  } catch {
+    throw new AttachmentError(`OSTICKET_ATTACHMENT_DIR does not exist: ${baseDir}`);
+  }
+
+  if (!(await stat(resolved)).isDirectory()) {
+    throw new AttachmentError(`OSTICKET_ATTACHMENT_DIR is not a directory: ${baseDir}`);
+  }
+
+  const home = await realpath(homedir()).catch(() => homedir());
+  if (isWithin(resolved, home)) {
+    throw new AttachmentError(
+      'OSTICKET_ATTACHMENT_DIR must be a dedicated directory, not the home directory or one of its parents.'
+    );
+  }
+
+  return resolved;
+}
+
+/** True if `target` is `dir` itself or lies below it. */
+function isWithin(dir: string, target: string): boolean {
+  const path = relative(dir, target);
+  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+
+/** Resolve symlinks first, so that the checks apply to the file that is actually read. */
+async function resolveAllowedPath(filePath: string, baseDir: string): Promise<string> {
+  let resolved: string;
+  try {
+    resolved = await realpath(filePath);
+  } catch {
+    throw new AttachmentError(`File not found: ${filePath}`);
+  }
+
+  if (!isWithin(baseDir, resolved)) {
+    throw new AttachmentError(`File is outside OSTICKET_ATTACHMENT_DIR: ${filePath}`);
+  }
+  const inside = relative(baseDir, resolved);
+
+  const hidden = inside.split(sep).some(part => part.startsWith('.'));
+  if (hidden || BLOCKED_EXTENSIONS.has(extname(resolved).toLowerCase())) {
+    throw new AttachmentError(`Hidden files and key files are not allowed as attachments: ${filePath}`);
+  }
+
+  return resolved;
+}
+
 /**
- * Read a file from disk and prepare it as an attachment
+ * Read a file from the attachment directory and prepare it as an attachment
  *
- * @throws Error if file doesn't exist, is too large, or can't be read
+ * @param baseDir Resolved attachment directory
+ * @throws AttachmentError if the file is not allowed, doesn't exist or is too large
  */
-export async function readFileAsAttachment(filePath: string): Promise<ProcessedAttachment> {
-  // Check file exists and get size
-  const fileStat = await stat(filePath);
+async function readFileAsAttachment(filePath: string, baseDir: string): Promise<ProcessedAttachment> {
+  const resolved = await resolveAllowedPath(filePath, baseDir);
+  // Size check and read use the same handle, so both see the same file.
+  // O_NONBLOCK keeps open() from hanging on a named pipe.
+  const handle = await open(resolved, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
 
-  if (!fileStat.isFile()) {
-    throw new Error(`Not a file: ${filePath}`);
+  try {
+    const fileStat = await handle.stat();
+
+    if (!fileStat.isFile()) {
+      throw new AttachmentError(`Not a file: ${filePath}`);
+    }
+
+    if (fileStat.size > MAX_ATTACHMENT_SIZE_BYTES) {
+      const sizeMB = (fileStat.size / (1024 * 1024)).toFixed(1);
+      const limitMB = (MAX_ATTACHMENT_SIZE_BYTES / (1024 * 1024)).toFixed(0);
+      throw new AttachmentError(`File too large: ${basename(filePath)} is ${sizeMB} MB (max ${limitMB} MB)`);
+    }
+
+    if (fileStat.size === 0) {
+      throw new AttachmentError(`File is empty: ${filePath}`);
+    }
+
+    const content = await handle.readFile();
+    const filename = basename(filePath);
+    const mimeType = getMimeType(filename);
+    const base64 = content.toString('base64');
+
+    return {
+      filename,
+      dataUri: `data:${mimeType};base64,${base64}`,
+      sizeBytes: fileStat.size,
+    };
+  } finally {
+    await handle.close();
   }
-
-  if (fileStat.size > MAX_ATTACHMENT_SIZE_BYTES) {
-    const sizeMB = (fileStat.size / (1024 * 1024)).toFixed(1);
-    const limitMB = (MAX_ATTACHMENT_SIZE_BYTES / (1024 * 1024)).toFixed(0);
-    throw new Error(`File too large: ${basename(filePath)} is ${sizeMB} MB (max ${limitMB} MB)`);
-  }
-
-  if (fileStat.size === 0) {
-    throw new Error(`File is empty: ${filePath}`);
-  }
-
-  const content = await readFile(filePath);
-  const filename = basename(filePath);
-  const mimeType = getMimeType(filename);
-  const base64 = content.toString('base64');
-
-  return {
-    filename,
-    dataUri: `data:${mimeType};base64,${base64}`,
-    sizeBytes: fileStat.size,
-  };
 }
 
 /**
  * Process multiple file paths into osTicket attachment format
  *
- * @throws Error if too many files, total size exceeded, or any file can't be read
+ * @param baseDir Directory files may be attached from; attachments are disabled without it
+ * @throws AttachmentError if too many files, total size exceeded, or any file is not accepted
  */
 export async function processAttachments(
-  filePaths: Array<{ path: string }>
+  filePaths: Array<{ path: string }>,
+  baseDir: string | undefined
 ): Promise<{ attachments: OsTicketAttachment[]; summary: string }> {
   if (filePaths.length > MAX_ATTACHMENTS) {
-    throw new Error(`Too many attachments: ${filePaths.length} (max ${MAX_ATTACHMENTS})`);
+    throw new AttachmentError(`Too many attachments: ${filePaths.length} (max ${MAX_ATTACHMENTS})`);
   }
 
+  const allowedDir = await resolveBaseDir(baseDir);
   const processed: ProcessedAttachment[] = [];
   let totalSize = 0;
 
   for (const { path: filePath } of filePaths) {
-    const attachment = await readFileAsAttachment(filePath);
+    const attachment = await readFileAsAttachment(filePath, allowedDir);
     totalSize += attachment.sizeBytes;
 
     if (totalSize > MAX_TOTAL_ATTACHMENT_SIZE_BYTES) {
       const totalMB = (totalSize / (1024 * 1024)).toFixed(1);
       const limitMB = (MAX_TOTAL_ATTACHMENT_SIZE_BYTES / (1024 * 1024)).toFixed(0);
-      throw new Error(`Total attachment size ${totalMB} MB exceeds limit of ${limitMB} MB`);
+      throw new AttachmentError(`Total attachment size ${totalMB} MB exceeds limit of ${limitMB} MB`);
     }
 
     processed.push(attachment);
