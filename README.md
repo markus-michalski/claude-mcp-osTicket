@@ -60,6 +60,12 @@ npm run build
 
 **Note:** Subticket tools require the [Subticket Manager Plugin](https://github.com/markus-michalski/osticket-plugins/tree/main/subticket-manager) to be installed and active on osTicket.
 
+## 🤝 Contributors
+
+- [LuRy (lukyrys)](https://github.com/lukyrys): support for alphanumeric ticket numbers ([#7](https://github.com/markus-michalski/claude-mcp-osTicket/pull/7))
+
+Want to help? See [CONTRIBUTING.md](./CONTRIBUTING.md).
+
 ## 📄 License
 
 MIT License - See [LICENSE](./LICENSE) for details
