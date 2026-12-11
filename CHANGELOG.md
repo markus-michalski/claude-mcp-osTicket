@@ -22,7 +22,8 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Nothing yet
 
 ### Fixed
-- Ticketnummern mit Präfix wie `CH00072458` (eigenes `number_format` in osTicket) werden nicht mehr abgelehnt. Erlaubt sind 1 bis 20 Buchstaben und Ziffern. Danke an [@lukyrys](https://github.com/lukyrys) (#7)
+- Ticketnummern mit Präfix wie `CH00072458` (eigenes `number_format` in osTicket) werden nicht mehr abgelehnt. Erlaubt sind 1 bis 20 Zeichen aus A–Z, a–z und 0–9. Danke an [@lukyrys](https://github.com/lukyrys) (#7)
+- `osticket_update_ticket`: `parentTicketNumber` ist jetzt wie jede andere Ticketnummer auf 20 Zeichen begrenzt
 
 ### Security
 - Nothing yet
