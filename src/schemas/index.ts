@@ -196,8 +196,7 @@ const UpdateTicketInputSchemaBase = z.object({
     .nullable()
     .optional()
     .describe('Due date in ISO 8601 format (e.g., "2025-01-31" or "2025-01-31T17:30:00"). Set to null to clear.'),
-  parentTicketNumber: z.string()
-    .regex(/^[A-Za-z0-9]+$/, 'Parent ticket number must be alphanumeric')
+  parentTicketNumber: TicketNumberSchema
     .optional()
     .describe('Parent ticket number (makes this a subticket)'),
   note: z.string()
