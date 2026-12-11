@@ -10,15 +10,32 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 ## [Unreleased]
 
 ### Added
+- Nothing yet
+
+### Changed
+- Nothing yet
+
+### Deprecated
+- Nothing yet
+
+### Removed
+- Nothing yet
+
+### Fixed
+- Nothing yet
+
+### Security
+- Nothing yet
+
+## [3.0.0] - 2026-12-11
+
+### Added
 - Tests mit dem Node-Test-Runner (`npm test`), laufen auch in der CI
 
 ### Changed
 - README und CONTRIBUTING an den aktuellen Stand angepasst: alle 12 Tools mit `osticket_`-Präfix, tatsächliche Verzeichnisstruktur (#12)
 - **Breaking:** Anhänge werden nur noch aus dem Verzeichnis gelesen, das in `OSTICKET_ATTACHMENT_DIR` steht. Ohne diese Einstellung sind Anhänge deaktiviert. Versteckte Dateien sowie `.pem`- und `.key`-Dateien werden nicht angenommen
 - **Breaking:** Eine `.env` im Arbeitsverzeichnis wird nicht mehr gelesen. Die Konfiguration kommt aus `~/.claude/mcp-servers/osticket/.env` oder aus den Umgebungsvariablen
-
-### Deprecated
-- Nothing yet
 
 ### Removed
 - Veraltetes Beispiel `examples/metadata-usage.ts` (#12)
@@ -28,9 +45,6 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Bricht die Verbindung mitten in einer Antwort ab, endet die Anfrage mit einem Fehler, statt hängen zu bleiben (#10)
 - Schreibende Anfragen (POST, PATCH, DELETE) werden nach Timeout, Verbindungsabbruch oder Gateway-Fehler nicht mehr wiederholt, damit keine doppelten Tickets oder Notizen entstehen. Die Fehlermeldung weist darauf hin, dass die Aktion trotzdem erfolgt sein kann (#10)
 - `osticket_list_tickets`: Der Filter `departmentId` wirkt jetzt. Er wurde unter dem falschen Query-Parameter gesendet und vom osTicket-Plugin ignoriert (#9)
-
-### Security
-- Nothing yet
 
 ## [2.2.2] - 2026-02-20
 
@@ -190,6 +204,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 ### Security
 ---
 
-[Unreleased]: https://github.com/markus-michalski/claude-mcp-osTicket/compare/v2.2.2...HEAD
+[Unreleased]: https://github.com/markus-michalski/claude-mcp-osTicket/compare/v3.0.0...HEAD
 [2.2.1]: https://github.com/markus-michalski/claude-mcp-osTicket/releases/tag/v2.2.1
 [2.2.2]: https://github.com/markus-michalski/claude-mcp-osTicket/releases/tag/v2.2.2
+[3.0.0]: https://github.com/markus-michalski/claude-mcp-osTicket/releases/tag/v3.0.0
