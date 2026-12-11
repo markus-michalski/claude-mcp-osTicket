@@ -22,11 +22,16 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Nothing yet
 
 ### Fixed
-- Ticketnummern mit Präfix wie `CH00072458` (eigenes `number_format` in osTicket) werden nicht mehr abgelehnt. Erlaubt sind 1 bis 20 Zeichen aus A–Z, a–z und 0–9. Danke an [@lukyrys](https://github.com/lukyrys) (#7)
-- `osticket_update_ticket`: `parentTicketNumber` ist jetzt wie jede andere Ticketnummer auf 20 Zeichen begrenzt
+- Nothing yet
 
 ### Security
 - Nothing yet
+
+## [3.0.1] - 2026-12-11
+
+### Fixed
+- Ticketnummern mit Präfix wie `CH00072458` (eigenes `number_format` in osTicket) werden nicht mehr abgelehnt. Erlaubt sind 1 bis 20 Zeichen aus A–Z, a–z und 0–9. Danke an [@lukyrys](https://github.com/lukyrys) (#7)
+- `osticket_update_ticket`: `parentTicketNumber` ist jetzt wie jede andere Ticketnummer auf 20 Zeichen begrenzt
 
 ## [3.0.0] - 2026-12-11
 
@@ -205,7 +210,8 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 ### Security
 ---
 
-[Unreleased]: https://github.com/markus-michalski/claude-mcp-osTicket/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/markus-michalski/claude-mcp-osTicket/compare/v3.0.1...HEAD
 [2.2.1]: https://github.com/markus-michalski/claude-mcp-osTicket/releases/tag/v2.2.1
 [2.2.2]: https://github.com/markus-michalski/claude-mcp-osTicket/releases/tag/v2.2.2
 [3.0.0]: https://github.com/markus-michalski/claude-mcp-osTicket/releases/tag/v3.0.0
+[3.0.1]: https://github.com/markus-michalski/claude-mcp-osTicket/releases/tag/v3.0.1
