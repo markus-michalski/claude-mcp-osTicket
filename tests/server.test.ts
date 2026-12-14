@@ -88,7 +88,10 @@ describe('MCP server', () => {
 
     const result = await client.callTool({ name: 'osticket_get_ticket', arguments: { id: 42 } }).catch((e: unknown) => e);
 
+    const text = result instanceof Error ? result.message : JSON.stringify(result);
+
     assert.ok(result instanceof Error || (result as { isError?: boolean }).isError === true);
+    assert.match(text, /number/i);
     assert.equal(osTicket.requests.length, before);
   });
 
