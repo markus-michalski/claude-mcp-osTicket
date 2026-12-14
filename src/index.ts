@@ -659,7 +659,7 @@ Returns:
   }
 
 Error Handling:
-  - Returns HTTP 501 if Subticket Manager plugin is not installed`,
+  - Fails with "Subticket Manager plugin is not installed or not active" if that plugin is missing in osTicket`,
     inputSchema: GetParentTicketInputSchema.shape,
     annotations: {
       readOnlyHint: true,
@@ -717,7 +717,7 @@ Returns:
   }
 
 Error Handling:
-  - Returns HTTP 501 if Subticket Manager plugin is not installed`,
+  - Fails with "Subticket Manager plugin is not installed or not active" if that plugin is missing in osTicket`,
     inputSchema: GetChildTicketsInputSchema.shape,
     annotations: {
       readOnlyHint: true,
@@ -778,7 +778,8 @@ Returns:
 Constraints:
   - Child ticket must not already have a parent
   - Cannot link a ticket to itself
-  - Both tickets must exist`,
+  - Both tickets must exist
+  - Requires the Subticket Manager plugin in osTicket`,
     inputSchema: CreateSubticketLinkInputSchema.shape,
     annotations: {
       readOnlyHint: false,
@@ -835,7 +836,7 @@ Returns:
 
 Error Handling:
   - Returns error if ticket has no parent
-  - Returns HTTP 501 if plugin not installed`,
+  - Fails with "Subticket Manager plugin is not installed or not active" if that plugin is missing in osTicket`,
     inputSchema: UnlinkSubticketInputSchema.shape,
     annotations: {
       readOnlyHint: false,

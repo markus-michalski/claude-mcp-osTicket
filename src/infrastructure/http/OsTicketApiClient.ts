@@ -491,15 +491,19 @@ export class OsTicketApiClient {
 
           // Extract error message from response body
           let errorMessage: string;
+          const xmlMessage = OsTicketApiClient.xmlErrorMessage(data);
           try {
             const json = JSON.parse(data);
             // Support both {error, message} and {message} structures.
             // Use ?? to avoid falsy-value bugs (empty string is a valid message).
             errorMessage = json.message ?? json.error ?? this.getDefaultErrorMessage(statusCode);
           } catch {
-            // Non-JSON response (e.g. text/plain from osTicket) —
-            // use the raw body for ALL status codes, not just 404
-            if (data && data.trim() !== '') {
+            // Non-JSON response: an XML error body of the API Endpoints plugin,
+            // otherwise (e.g. text/plain from osTicket) the raw body for ALL
+            // status codes, not just 404
+            if (xmlMessage !== null) {
+              errorMessage = xmlMessage;
+            } else if (data && data.trim() !== '') {
               // Truncate raw body to prevent huge error messages (e.g. HTML error pages)
               errorMessage = data.trim().substring(0, 500);
             } else {
@@ -534,6 +538,24 @@ export class OsTicketApiClient {
   }
 
   /**
+   * Message of an XML error body of the API Endpoints plugin
+   * (<response><error>true</error><message>...</message></response>),
+   * or null if the body is not one
+   */
+  private static xmlErrorMessage(data: string): string | null {
+    const match = /<response>[\s\S]*?<message>([\s\S]*?)<\/message>[\s\S]*?<\/response>/.exec(data);
+    if (!match) {
+      return null;
+    }
+
+    const entities: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+    return match[1]
+      .replace(/&(lt|gt|quot|apos|amp);/g, (_entity, name: string) => entities[name])
+      .trim()
+      .substring(0, 500);
+  }
+
+  /**
    * Get default error message for HTTP status code
    */
   private getDefaultErrorMessage(statusCode: number): string {
@@ -544,7 +566,6 @@ export class OsTicketApiClient {
       404: 'Not Found - Resource not found',
       422: 'Unprocessable Entity - Duplicate or invalid relationship',
       500: 'Internal Server Error - osTicket API error',
-      501: 'Not Implemented - Subticket plugin not available',
       502: 'Bad Gateway - Backend server error',
       503: 'Service Unavailable - Server temporarily unavailable',
       504: 'Gateway Timeout - Backend server timeout',
