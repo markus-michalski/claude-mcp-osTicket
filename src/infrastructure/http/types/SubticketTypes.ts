@@ -23,7 +23,7 @@ export interface SubticketData {
 }
 
 /**
- * Response from GET /api/tickets-subtickets-parent.php/:childNumber.json
+ * Response from GET /api/tickets/:childNumber/parent.json
  *
  * Returns the parent ticket of a subticket, or null if no parent exists
  */
@@ -33,7 +33,7 @@ export interface GetParentResponse {
 }
 
 /**
- * Response from GET /api/tickets-subtickets-list.php/:parentNumber.json
+ * Response from GET /api/tickets/:parentNumber/subtickets.json
  *
  * Returns an array of child tickets (subtickets)
  */
@@ -43,7 +43,7 @@ export interface GetChildrenResponse {
 }
 
 /**
- * Response from POST /api/tickets-subtickets-create.php/:parentNumber.json
+ * Response from POST /api/tickets/:parentNumber/subtickets.json
  *
  * Returns success confirmation with parent and child ticket data
  */
@@ -62,7 +62,7 @@ export interface CreateLinkResponse {
 }
 
 /**
- * Response from DELETE /api/tickets-subtickets-unlink.php/:childNumber.json
+ * Response from DELETE /api/tickets/:childNumber/parent.json
  *
  * Returns success confirmation with child ticket data
  */

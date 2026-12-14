@@ -37,7 +37,7 @@ npm run build
 
 - **Node.js 18+**
 - **osTicket instance** with REST API enabled
-- **[API Endpoints Plugin](https://github.com/markus-michalski/osticket-plugins/tree/main/api-endpoints)** installed on osTicket
+- **[API Endpoints Plugin](https://github.com/markus-michalski/osticket-plugins/tree/main/api-endpoints)** 3.0.0 or later installed on osTicket
 - **osTicket API Key** with appropriate permissions
 
 ## 🛠️ Available Tools

@@ -67,7 +67,7 @@ describe('MCP server', () => {
   it('passes the department filter on to osTicket', async () => {
     await client.callTool({ name: 'osticket_list_tickets', arguments: { departmentId: 5 } });
 
-    assert.match(osTicket.requests.at(-1)!.url, /tickets-search\.php\?.*department=5/);
+    assert.match(osTicket.requests.at(-1)!.url, /\/api\/tickets\/search\.json\?.*department=5/);
   });
 
   it('explains why an attachment was not accepted and sends nothing', async () => {

@@ -13,13 +13,13 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Nothing yet
 
 ### Changed
-- Nothing yet
+- **Breaking:** Requires the osTicket API Endpoints plugin 3.0.0 or later. All ticket tools and the health check call its `/api/tickets/...` routes; the script URLs of older plugin versions (`/api/tickets-get.php/...` and the others) are no longer used (#16)
 
 ### Deprecated
 - Nothing yet
 
 ### Removed
-- Nothing yet
+- **Breaking:** `osticket_get_ticket` no longer accepts the internal ticket `id`; `number` is required (#16)
 
 ### Fixed
 - Nothing yet
