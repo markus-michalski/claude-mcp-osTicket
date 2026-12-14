@@ -22,7 +22,6 @@ import { OsTicketApiClient } from './infrastructure/http/OsTicketApiClient.js';
 
 // Schemas
 import {
-  GetTicketInputSchemaShape,
   GetTicketInputSchema,
   ListTicketsInputSchema,
   SearchTicketsInputSchema,
@@ -127,7 +126,7 @@ server.registerTool(
   'osticket_get_ticket',
   {
     title: 'Get osTicket Ticket',
-    description: `Get a specific osTicket ticket by ID or number with all messages and metadata.
+    description: `Get a specific osTicket ticket by its number with all messages and metadata.
 
 This tool retrieves complete ticket details including:
 - Ticket info (number, subject, status, department, priority, created/updated dates)
@@ -136,21 +135,18 @@ This tool retrieves complete ticket details including:
 - Assignee information
 
 Args:
-  - id (number, optional): Internal ticket database ID
-  - number (string, optional): Public ticket number (e.g., "680284")
-  One of id or number is required.
+  - number (string): Public ticket number (e.g., "680284" or "CH00072458")
 
 Returns:
   Complete ticket object with all messages and metadata.
 
 Examples:
   - Get by number: { "number": "680284" }
-  - Get by ID: { "id": 42 }
 
 Error Handling:
   - Returns "Resource not found" if ticket doesn't exist
   - Returns "Permission denied" if API key lacks read access`,
-    inputSchema: GetTicketInputSchemaShape.shape,
+    inputSchema: GetTicketInputSchema.shape,
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -160,10 +156,8 @@ Error Handling:
   },
   async (params: GetTicketInput) => {
     try {
-      // Runtime validation with refinement (at least id or number required)
       const validated = GetTicketInputSchema.parse(params);
-      const ticketNumber = validated.number || String(validated.id);
-      const ticket = await apiClient.getTicket(ticketNumber);
+      const ticket = await apiClient.getTicket(validated.number);
 
       return {
         content: [{ type: 'text', text: JSON.stringify({ ticket }, null, 2) }]
@@ -665,7 +659,7 @@ Returns:
   }
 
 Error Handling:
-  - Returns HTTP 501 if Subticket Manager plugin is not installed`,
+  - Fails with "Subticket Manager plugin is not installed or not active" if that plugin is missing in osTicket`,
     inputSchema: GetParentTicketInputSchema.shape,
     annotations: {
       readOnlyHint: true,
@@ -723,7 +717,7 @@ Returns:
   }
 
 Error Handling:
-  - Returns HTTP 501 if Subticket Manager plugin is not installed`,
+  - Fails with "Subticket Manager plugin is not installed or not active" if that plugin is missing in osTicket`,
     inputSchema: GetChildTicketsInputSchema.shape,
     annotations: {
       readOnlyHint: true,
@@ -784,7 +778,8 @@ Returns:
 Constraints:
   - Child ticket must not already have a parent
   - Cannot link a ticket to itself
-  - Both tickets must exist`,
+  - Both tickets must exist
+  - Requires the Subticket Manager plugin in osTicket`,
     inputSchema: CreateSubticketLinkInputSchema.shape,
     annotations: {
       readOnlyHint: false,
@@ -841,7 +836,7 @@ Returns:
 
 Error Handling:
   - Returns error if ticket has no parent
-  - Returns HTTP 501 if plugin not installed`,
+  - Fails with "Subticket Manager plugin is not installed or not active" if that plugin is missing in osTicket`,
     inputSchema: UnlinkSubticketInputSchema.shape,
     annotations: {
       readOnlyHint: false,
@@ -949,7 +944,7 @@ async function main(): Promise<void> {
   // Health check
   const healthy = await apiClient.healthCheck();
   if (!healthy) {
-    logger.warn('⚠ Health check failed - Some API endpoints may not be available');
+    logger.warn('⚠ Health check failed - requires the osTicket API Endpoints plugin 3.0.0 or later (stats permission); some API endpoints may not be available');
   } else {
     logger.info('✓ Health check passed');
   }

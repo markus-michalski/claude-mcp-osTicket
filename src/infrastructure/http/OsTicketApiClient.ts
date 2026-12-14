@@ -47,7 +47,9 @@ interface TicketStatus {
 
 /**
  * osTicket API Client
- * Handles HTTP communication with osTicket REST API
+ * Handles HTTP communication with osTicket REST API.
+ * Ticket endpoints are the /api/tickets/... routes of the API Endpoints
+ * plugin 3.0.0 or later; ticket creation uses the wildcard endpoint.
  */
 export class OsTicketApiClient {
   private readonly apiUrl: string;
@@ -155,7 +157,7 @@ export class OsTicketApiClient {
    */
   async getTicket(number: string): Promise<TicketDetailResponse> {
     const safe = this.safeTicketNumber(number, 'getTicket');
-    const url = new URL(`/api/tickets-get.php/${safe}.json`, this.apiUrl);
+    const url = new URL(`/api/tickets/${safe}.json`, this.apiUrl);
     return await this.makeRequest('GET', url.toString()) as TicketDetailResponse;
   }
 
@@ -169,7 +171,7 @@ export class OsTicketApiClient {
     limit?: number;
     offset?: number;
   }): Promise<TicketSummary[]> {
-    const url = new URL('/api/tickets-search.php', this.apiUrl);
+    const url = new URL('/api/tickets/search.json', this.apiUrl);
 
     if (params.query) url.searchParams.append('query', params.query);
     if (params.status) url.searchParams.append('status', params.status);
@@ -187,7 +189,7 @@ export class OsTicketApiClient {
    * Get ticket statistics
    */
   async getTicketStats(): Promise<TicketStatsResponse> {
-    const url = new URL('/api/tickets-stats.php', this.apiUrl);
+    const url = new URL('/api/tickets/stats.json', this.apiUrl);
     return await this.makeRequest('GET', url.toString()) as TicketStatsResponse;
   }
 
@@ -195,7 +197,7 @@ export class OsTicketApiClient {
    * Get all ticket statuses
    */
   async getTicketStatuses(): Promise<TicketStatus[]> {
-    const url = new URL('/api/tickets-statuses.php', this.apiUrl);
+    const url = new URL('/api/tickets/statuses.json', this.apiUrl);
     return await this.makeRequest('GET', url.toString()) as TicketStatus[];
   }
 
@@ -306,7 +308,7 @@ export class OsTicketApiClient {
     }
 
     const safe = this.safeTicketNumber(number, 'updateTicket');
-    const url = new URL(`/api/tickets-update.php/${safe}.json`, this.apiUrl);
+    const url = new URL(`/api/tickets/${safe}.json`, this.apiUrl);
     return await this.makeRequest('PATCH', url.toString(), resolvedUpdates) as UpdateTicketResponse;
   }
 
@@ -315,7 +317,7 @@ export class OsTicketApiClient {
    */
   async deleteTicket(number: string): Promise<DeleteTicketResponse> {
     const safe = this.safeTicketNumber(number, 'deleteTicket');
-    const url = new URL(`/api/tickets-delete.php/${safe}.json`, this.apiUrl);
+    const url = new URL(`/api/tickets/${safe}.json`, this.apiUrl);
     return await this.makeRequest('DELETE', url.toString()) as DeleteTicketResponse;
   }
 
@@ -327,7 +329,7 @@ export class OsTicketApiClient {
     if (!Number.isInteger(fileId) || fileId < 1) {
       throw new Error('Invalid file ID: must be a positive integer');
     }
-    const url = new URL(`/api/tickets-attachment-download.php/${fileId}.json`, this.apiUrl);
+    const url = new URL(`/api/tickets/attachments/${fileId}.json`, this.apiUrl);
     return await this.makeRequest('GET', url.toString()) as AttachmentDownloadResponse;
   }
 
@@ -336,7 +338,7 @@ export class OsTicketApiClient {
    */
   async getParentTicket(childNumber: string): Promise<GetParentResponse> {
     const safe = this.safeTicketNumber(childNumber, 'getParentTicket');
-    const url = new URL(`/api/tickets-subtickets-parent.php/${safe}.json`, this.apiUrl);
+    const url = new URL(`/api/tickets/${safe}/parent.json`, this.apiUrl);
     return await this.makeRequest('GET', url.toString()) as GetParentResponse;
   }
 
@@ -345,7 +347,7 @@ export class OsTicketApiClient {
    */
   async getChildTickets(parentNumber: string): Promise<GetChildrenResponse> {
     const safe = this.safeTicketNumber(parentNumber, 'getChildTickets');
-    const url = new URL(`/api/tickets-subtickets-list.php/${safe}.json`, this.apiUrl);
+    const url = new URL(`/api/tickets/${safe}/subtickets.json`, this.apiUrl);
     return await this.makeRequest('GET', url.toString()) as GetChildrenResponse;
   }
 
@@ -354,7 +356,7 @@ export class OsTicketApiClient {
    */
   async createSubticketLink(parentNumber: string, childNumber: string | number): Promise<CreateLinkResponse> {
     const safe = this.safeTicketNumber(parentNumber, 'createSubticketLink');
-    const url = new URL(`/api/tickets-subtickets-create.php/${safe}.json`, this.apiUrl);
+    const url = new URL(`/api/tickets/${safe}/subtickets.json`, this.apiUrl);
     return await this.makeRequest('POST', url.toString(), { childId: childNumber }) as CreateLinkResponse;
   }
 
@@ -363,7 +365,7 @@ export class OsTicketApiClient {
    */
   async unlinkSubticket(childNumber: string): Promise<UnlinkResponse> {
     const safe = this.safeTicketNumber(childNumber, 'unlinkSubticket');
-    const url = new URL(`/api/tickets-subtickets-unlink.php/${safe}.json`, this.apiUrl);
+    const url = new URL(`/api/tickets/${safe}/parent.json`, this.apiUrl);
     return await this.makeRequest('DELETE', url.toString()) as UnlinkResponse;
   }
 
@@ -495,9 +497,13 @@ export class OsTicketApiClient {
             // Use ?? to avoid falsy-value bugs (empty string is a valid message).
             errorMessage = json.message ?? json.error ?? this.getDefaultErrorMessage(statusCode);
           } catch {
-            // Non-JSON response (e.g. text/plain from osTicket) —
-            // use the raw body for ALL status codes, not just 404
-            if (data && data.trim() !== '') {
+            // Non-JSON response: an XML error body of the API Endpoints plugin,
+            // otherwise (e.g. text/plain from osTicket) the raw body for ALL
+            // status codes, not just 404
+            const xmlMessage = OsTicketApiClient.xmlErrorMessage(data);
+            if (xmlMessage !== null) {
+              errorMessage = xmlMessage;
+            } else if (data && data.trim() !== '') {
               // Truncate raw body to prevent huge error messages (e.g. HTML error pages)
               errorMessage = data.trim().substring(0, 500);
             } else {
@@ -532,6 +538,32 @@ export class OsTicketApiClient {
   }
 
   /**
+   * Message of an XML error body of the API Endpoints plugin
+   * (<response><error>true</error><message>...</message></response>),
+   * or null if the body is not one.
+   * The pattern is anchored to that exact shape and has no overlapping
+   * quantifiers, so a hostile body cannot make it backtrack: the plugin
+   * escapes every '<' in the text.
+   */
+  private static xmlErrorMessage(data: string): string | null {
+    const match = /^\s*(?:<\?xml[^>]*\?>\s*)?<response>\s*<error>[^<]*<\/error>\s*<message>([^<]*)<\/message>\s*<\/response>\s*$/.exec(data);
+    if (!match) {
+      return null;
+    }
+
+    const named: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+    return match[1]
+      .replace(/&(?:(lt|gt|quot|apos|amp)|#(\d{1,7})|#x([0-9a-fA-F]{1,6}));/g,
+        (entity, name?: string, dec?: string, hex?: string) => {
+          if (name) return named[name];
+          const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex as string, 16);
+          return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+        })
+      .trim()
+      .substring(0, 500);
+  }
+
+  /**
    * Get default error message for HTTP status code
    */
   private getDefaultErrorMessage(statusCode: number): string {
@@ -542,7 +574,6 @@ export class OsTicketApiClient {
       404: 'Not Found - Resource not found',
       422: 'Unprocessable Entity - Duplicate or invalid relationship',
       500: 'Internal Server Error - osTicket API error',
-      501: 'Not Implemented - Subticket plugin not available',
       502: 'Bad Gateway - Backend server error',
       503: 'Service Unavailable - Server temporarily unavailable',
       504: 'Gateway Timeout - Backend server timeout',
@@ -556,7 +587,7 @@ export class OsTicketApiClient {
    */
   async healthCheck(): Promise<boolean> {
     try {
-      const url = new URL('/api/tickets-stats.php', this.apiUrl);
+      const url = new URL('/api/tickets/stats.json', this.apiUrl);
       await this.executeRequest('GET', url.toString());
       return true;
     } catch {

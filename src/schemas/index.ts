@@ -34,11 +34,6 @@ export const TicketNumberSchema = z.string()
   .regex(/^[A-Za-z0-9]+$/, 'Ticket number must be alphanumeric')
   .describe('Public ticket number (e.g., "680284" or "CH00072458")');
 
-export const TicketIdSchema = z.number()
-  .int('Ticket ID must be an integer')
-  .positive('Ticket ID must be positive')
-  .describe('Internal ticket database ID');
-
 export const PaginationSchema = z.object({
   limit: z.number()
     .int()
@@ -76,19 +71,9 @@ export const AttachmentsArraySchema = z.array(AttachmentInputSchema)
 /**
  * osticket_get_ticket - Get a specific ticket with all messages
  */
-const GetTicketInputSchemaBase = z.object({
-  id: TicketIdSchema.optional(),
-  number: TicketNumberSchema.optional()
+export const GetTicketInputSchema = z.object({
+  number: TicketNumberSchema
 }).strict();
-
-// Schema with refinement for runtime validation
-export const GetTicketInputSchema = GetTicketInputSchemaBase.refine(
-  data => data.id !== undefined || data.number !== undefined,
-  { message: 'Either id or number parameter is required' }
-);
-
-// Shape for MCP SDK registration (without refinement)
-export const GetTicketInputSchemaShape = GetTicketInputSchemaBase;
 
 export type GetTicketInput = z.infer<typeof GetTicketInputSchema>;
 

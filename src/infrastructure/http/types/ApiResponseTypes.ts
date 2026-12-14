@@ -27,7 +27,7 @@ export interface TicketThreadEntry {
   attachment_count?: number;
 }
 
-/** Attachment download response from GET /api/tickets-attachment-download.php/:file_id.json */
+/** Attachment download response from GET /api/tickets/attachments/:file_id.json */
 export interface AttachmentDownloadResponse {
   file_id: number;
   filename: string;
@@ -36,7 +36,7 @@ export interface AttachmentDownloadResponse {
   content: string; // base64-encoded
 }
 
-/** Ticket detail response from GET /api/tickets-get.php/:number.json */
+/** Ticket detail response from GET /api/tickets/:number.json */
 export interface TicketDetailResponse {
   ticket_id: number;
   number: string;

@@ -17,11 +17,24 @@ export function formatError(error: unknown, context: string): string {
 
   // Use structured status code matching for OsTicketApiError
   if (error instanceof OsTicketApiError) {
+    // The API Endpoints plugin answers a missing Subticket Manager plugin with
+    // 500 and this message
+    if (error.statusCode === 500 && /^osTicket API error: Subticket plugin not available\b/.test(error.message)) {
+      return `Error: ${context} - The Subticket Manager plugin is not installed or not active in osTicket. ` +
+        'Install and enable it to use the subticket tools.';
+    }
+
+    // osTicket core answers this for a URL no plugin route serves: the API
+    // Endpoints plugin is too old (before 3.0.0), not installed or disabled
+    if (error.statusCode === 400 && /^osTicket API error: URL not supported/i.test(error.message)) {
+      return `Error: ${context} - osTicket does not know this API URL. ` +
+        'Install and enable the API Endpoints plugin 3.0.0 or later.';
+    }
+
     const suggestions: Record<number, string> = {
       401: 'Authentication failed. Check OSTICKET_API_KEY is valid and active.',
       403: 'Permission denied. Ensure the API key has required permissions in osTicket Admin Panel.',
       404: 'Resource not found. Verify the ticket number is correct and exists in osTicket.',
-      501: 'Feature not available. The Subticket Manager plugin may not be installed.',
     };
 
     const suggestion = suggestions[error.statusCode];

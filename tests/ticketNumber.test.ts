@@ -46,8 +46,8 @@ describe('ticket numbers', () => {
       assert.deepEqual(
         server.requests.map(({ method, url }) => `${method} ${url}`),
         [
-          'DELETE /api/tickets-delete.php/CH00072458.json',
-          `DELETE /api/tickets-delete.php/${longest}.json`,
+          'DELETE /api/tickets/CH00072458.json',
+          `DELETE /api/tickets/${longest}.json`,
         ],
       );
     } finally {
