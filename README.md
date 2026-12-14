@@ -37,7 +37,7 @@ npm run build
 
 - **Node.js 18+**
 - **osTicket instance** with REST API enabled
-- **[API Endpoints Plugin](https://github.com/markus-michalski/osticket-plugins/tree/main/api-endpoints)** 3.0.0 or later installed on osTicket
+- **[API Endpoints Plugin](https://github.com/markus-michalski/osticket-api-endpoints)** 3.0.0 or later installed on osTicket
 - **osTicket API Key** with appropriate permissions
 
 ## 🛠️ Available Tools
@@ -58,7 +58,7 @@ npm run build
 - `osticket_create_subticket_link` - Create parent-child relationship between tickets
 - `osticket_unlink_subticket` - Remove parent-child relationship
 
-**Note:** Subticket tools require the [Subticket Manager Plugin](https://github.com/markus-michalski/osticket-plugins/tree/main/subticket-manager) to be installed and active on osTicket.
+**Note:** Subticket tools require the [Subticket Manager Plugin](https://github.com/markus-michalski/osticket-subticket-manager) to be installed and active on osTicket.
 
 ## 🤝 Contributors
 
@@ -80,5 +80,5 @@ MIT License - See [LICENSE](./LICENSE) for details
 
 - **[📚 Full Documentation](https://faq.markus-michalski.net/en/mcp/osticket)** (English)
 - **[📚 Vollständige Dokumentation](https://faq.markus-michalski.net/de/mcp/osticket)** (Deutsch)
-- [API Endpoints Plugin](https://github.com/markus-michalski/osticket-plugins/tree/main/api-endpoints)
+- [API Endpoints Plugin](https://github.com/markus-michalski/osticket-api-endpoints)
 - [Changelog](./CHANGELOG.md)

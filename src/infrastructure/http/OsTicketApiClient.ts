@@ -491,7 +491,6 @@ export class OsTicketApiClient {
 
           // Extract error message from response body
           let errorMessage: string;
-          const xmlMessage = OsTicketApiClient.xmlErrorMessage(data);
           try {
             const json = JSON.parse(data);
             // Support both {error, message} and {message} structures.
@@ -501,6 +500,7 @@ export class OsTicketApiClient {
             // Non-JSON response: an XML error body of the API Endpoints plugin,
             // otherwise (e.g. text/plain from osTicket) the raw body for ALL
             // status codes, not just 404
+            const xmlMessage = OsTicketApiClient.xmlErrorMessage(data);
             if (xmlMessage !== null) {
               errorMessage = xmlMessage;
             } else if (data && data.trim() !== '') {
@@ -540,17 +540,25 @@ export class OsTicketApiClient {
   /**
    * Message of an XML error body of the API Endpoints plugin
    * (<response><error>true</error><message>...</message></response>),
-   * or null if the body is not one
+   * or null if the body is not one.
+   * The pattern is anchored to that exact shape and has no overlapping
+   * quantifiers, so a hostile body cannot make it backtrack: the plugin
+   * escapes every '<' in the text.
    */
   private static xmlErrorMessage(data: string): string | null {
-    const match = /<response>[\s\S]*?<message>([\s\S]*?)<\/message>[\s\S]*?<\/response>/.exec(data);
+    const match = /^\s*(?:<\?xml[^>]*\?>\s*)?<response>\s*<error>[^<]*<\/error>\s*<message>([^<]*)<\/message>\s*<\/response>\s*$/.exec(data);
     if (!match) {
       return null;
     }
 
-    const entities: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+    const named: Record<string, string> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
     return match[1]
-      .replace(/&(lt|gt|quot|apos|amp);/g, (_entity, name: string) => entities[name])
+      .replace(/&(?:(lt|gt|quot|apos|amp)|#(\d{1,7})|#x([0-9a-fA-F]{1,6}));/g,
+        (entity, name?: string, dec?: string, hex?: string) => {
+          if (name) return named[name];
+          const code = dec !== undefined ? parseInt(dec, 10) : parseInt(hex as string, 16);
+          return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+        })
       .trim()
       .substring(0, 500);
   }

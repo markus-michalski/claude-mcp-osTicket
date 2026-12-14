@@ -944,7 +944,7 @@ async function main(): Promise<void> {
   // Health check
   const healthy = await apiClient.healthCheck();
   if (!healthy) {
-    logger.warn('⚠ Health check failed - Some API endpoints may not be available');
+    logger.warn('⚠ Health check failed - requires the osTicket API Endpoints plugin 3.0.0 or later (stats permission); some API endpoints may not be available');
   } else {
     logger.info('✓ Health check passed');
   }

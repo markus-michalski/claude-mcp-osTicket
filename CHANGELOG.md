@@ -13,8 +13,9 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Nothing yet
 
 ### Changed
-- **Breaking:** Requires the osTicket API Endpoints plugin 3.0.0 or later. All ticket tools and the health check call its `/api/tickets/...` routes; the script URLs of older plugin versions (`/api/tickets-get.php/...` and the others) are no longer used (#16)
+- **Breaking:** Requires the osTicket API Endpoints plugin 3.0.0 or later. All ticket tools (ticket creation stays on `/api/wildcard/tickets.json`) and the health check call its `/api/tickets/...` routes; on Nginx every `/api/tickets…` request must reach osTicket's `api/http.php`; the script URLs of older plugin versions (`/api/tickets-get.php/...` and the others) are no longer used (#16)
 - A missing Subticket Manager plugin is recognised by the API Endpoints plugin's 500 answer "Subticket plugin not available" and reported as such; HTTP 501 is no longer read as a missing plugin. The subticket tool descriptions say so (#15)
+- An outdated, missing or disabled API Endpoints plugin (osTicket answers `400 URL not supported`) is reported with the hint to install plugin 3.0.0 or later, and the startup health-check warning names that minimum (#16)
 - Error messages from XML error bodies (`<response><error>true</error><message>…</message></response>`) are shown as text instead of the raw XML (#15)
 
 ### Deprecated

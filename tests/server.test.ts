@@ -70,6 +70,28 @@ describe('MCP server', () => {
     assert.match(osTicket.requests.at(-1)!.url, /\/api\/tickets\/search\.json\?.*department=5/);
   });
 
+  it('gets a ticket by its number only', async () => {
+    const { tools } = await client.listTools();
+    const schema = tools.find((t) => t.name === 'osticket_get_ticket')!.inputSchema;
+
+    assert.deepEqual(schema.required, ['number']);
+    assert.equal('id' in (schema.properties ?? {}), false);
+
+    await client.callTool({ name: 'osticket_get_ticket', arguments: { number: 'CH00072458' } });
+
+    const last = osTicket.requests.at(-1)!;
+    assert.equal(`${last.method} ${last.url}`, 'GET /api/tickets/CH00072458.json');
+  });
+
+  it('rejects the internal ticket id and sends nothing', async () => {
+    const before = osTicket.requests.length;
+
+    const result = await client.callTool({ name: 'osticket_get_ticket', arguments: { id: 42 } }).catch((e: unknown) => e);
+
+    assert.ok(result instanceof Error || (result as { isError?: boolean }).isError === true);
+    assert.equal(osTicket.requests.length, before);
+  });
+
   it('explains why an attachment was not accepted and sends nothing', async () => {
     const before = osTicket.requests.length;
 
